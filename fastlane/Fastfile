@@ -166,6 +166,28 @@ platform :ios do
       UI.success("#{nombre} ya esta EN REVISION con este mismo build (#{numero}). Nada que hacer.")
       next
     end
+    # 07-12-2026: un envio que Apple RECHAZO (estado UNRESOLVED_ISSUES) sigue "en curso" aunque la version ya no
+    # este en revision, y deliver corta con "Cannot submit for review - A review submission is already in progress".
+    # Asi iOS no salio mas desde el 20-11 (1.45): cada envio fallaba y la Mac si salia. Se avisa el estado y se
+    # cancela ese envio de ESTA plataforma (nunca el de la otra) para mandar el build nuevo en su lugar.
+    begin
+      en_curso = app.get_in_progress_review_submission(platform: plat)
+      if en_curso
+        est_s = en_curso.state.to_s
+        UI.important("#{nombre}: habia un envio a revision en curso en App Store Connect (estado #{est_s}): se cancela para mandar el build #{numero}.")
+        if est_s == "UNRESOLVED_ISSUES"
+          UI.important("#{nombre}: UNRESOLVED_ISSUES = Apple RECHAZO la version anterior. Mira el motivo en App Store Connect (Resolution Center): si no se corrige, la va a volver a rechazar.")
+        end
+        en_curso.cancel_submission
+        limite_c = Time.now + 10 * 60
+        while app.get_in_progress_review_submission(platform: plat) && Time.now < limite_c
+          UI.message("  ... espero 30 s a que Apple cancele el envio anterior")
+          sleep(30)
+        end
+      end
+    rescue => e
+      UI.important("#{nombre}: no pude cancelar el envio en curso (#{e.message}). Si vuelve a fallar con 'already in progress', cancelalo a mano en App Store Connect y reintenta SIN recompilar.")
+    end
     # Un envio armado pero no mandado (items sin submit) bloquea a deliver: se descarta.
     listo = app.get_ready_review_submission(platform: plat, includes: "items")
     if listo && listo.items && !listo.items.empty?
