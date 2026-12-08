@@ -46,6 +46,29 @@
 		<string>FondoLanzamiento</string>
 	</dict>
 
+	<!-- 08-12-2026: CICLO DE VIDA CON ESCENAS, el mismo bloque que la app de iPhone
+	     (plantilla/App/Info.plist). Apple lo exige al compilar con el SDK nuevo (Xcode 27,
+	     TN3187): sin esto la app se corta AL ABRIR, que fue lo que le paso a la 1.52 de iPhone.
+	     La Mac todavia compila con Xcode 26, pero asi ya queda lista para cuando pase a 27.
+	     Una sola ventana; la arma SceneDelegate (esta dentro de AppDelegate.swift). -->
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
+
 	<!-- SOLO VERTICAL: la interfaz movil esta dibujada en un lienzo 360x640 (MobileFrame)
 	     y todo lo probado fue en portrait. -->
 	<key>UISupportedInterfaceOrientations</key>
