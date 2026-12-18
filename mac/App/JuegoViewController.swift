@@ -151,6 +151,13 @@ extension JuegoViewController: WKNavigationDelegate {
         guard let url = navigationAction.request.url else {
             decisionHandler(.allow); return
         }
+        // La ventana del historial navega sólo dentro de su marco y en la sala de AOForever.
+        if navigationAction.targetFrame?.isMainFrame == false {
+            let sala = url.scheme == "https" && url.host == "aoforever.cc" && url.port == nil
+                && url.path == "/partidas/sala.php"
+            decisionHandler(sala || url.absoluteString == "about:blank" ? .allow : .cancel)
+            return
+        }
         // Lo nuestro se navega adentro.
         if url.scheme == Self.esquema {
             decisionHandler(.allow); return
@@ -242,6 +249,7 @@ extension JuegoViewController: WKUIDelegate {
 /// parche_ios.js reemplaza navigator.clipboard por un puente a este handler.
 extension JuegoViewController: WKScriptMessageHandler {
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame else { return }
         switch message.name {
         case "portapapeles":
             if let texto = message.body as? String { UIPasteboard.general.string = texto }
