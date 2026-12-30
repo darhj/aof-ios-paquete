@@ -45,7 +45,8 @@ final class JuegoViewController: UIViewController {
         // Guardado de archivos del juego (video de la grabación F11/Opciones, captura PNG):
         // WKWebView no descarga blobs, así que el cliente los manda por pedazos en base64 a
         // este handler (web/src/game/video/descargas.ts) y acá se escriben en
-        // Documentos/AOForever y se abre la hoja de compartir. Ver archivoMensaje.
+        // Documentos/AOForever y se abre la hoja de compartir (en la Mac van directo a
+        // Descargas/AOForever). Ver archivoMensaje.
         cfg.userContentController.add(self, name: "archivo")
         // Orientación (Opciones → Orientación del cliente, web/src/config/orientacion.ts):
         // "vertical" (default) u "horizontal". Ver aplicarOrientacion.
@@ -271,11 +272,45 @@ extension JuegoViewController: WKScriptMessageHandler {
 /// Se escribe en Documentos/AOForever (visible en la app Archivos gracias a
 /// UIFileSharingEnabled + LSSupportsOpeningDocumentsInPlace del Info.plist) y al cerrar se
 /// abre la hoja de compartir: "Guardar video" (Fotos), "Guardar en Archivos", AirDrop, etc.
+/// En la MAC (30-12-2026) va a Descargas/AOForever y no se abre nada: "Documentos" de una app de la Mac App Store es una carpeta
+/// escondida y la hoja de compartir tapaba el juego, asi que las capturas y los videos "no se guardaban". Si macOS no deja
+/// escribir en Descargas se hace como en el iPhone.
 /// Los mensajes de un WKScriptMessageHandler llegan EN ORDEN al hilo principal, así que no
 /// hace falta sincronizar. Nada de esto toca el juego: un pedazo malo descarta el archivo.
 extension JuegoViewController {
     private static var archivoHandle: FileHandle?
     private static var archivoURL: URL?
+    private static var archivoCompartir = true
+
+    /// Donde se guarda, por orden de preferencia, y si al terminar hay que abrir la hoja de compartir.
+    private static var carpetasDeArchivos: [(dir: URL, compartir: Bool)] {
+        var lista: [(dir: URL, compartir: Bool)] = []
+        #if targetEnvironment(macCatalyst)
+        if let d = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first { lista.append((d, false)) }
+        #endif
+        if let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first { lista.append((d, true)) }
+        return lista
+    }
+
+    /// Crea el archivo vacio en `dir`/AOForever. En Descargas no pisa uno que ya este ahi: le agrega un numero, como los navegadores.
+    private static func crearArchivo(_ dir: URL, _ nombre: String, pisar: Bool) throws -> (FileHandle, URL) {
+        let fm = FileManager.default
+        let carpeta = dir.appendingPathComponent("AOForever", isDirectory: true)
+        try fm.createDirectory(at: carpeta, withIntermediateDirectories: true)
+        var url = carpeta.appendingPathComponent(nombre)
+        if pisar {
+            if fm.fileExists(atPath: url.path) { try fm.removeItem(at: url) }
+        } else {
+            let base = (nombre as NSString).deletingPathExtension, ext = (nombre as NSString).pathExtension
+            var n = 1
+            while fm.fileExists(atPath: url.path), n < 1000 {
+                url = carpeta.appendingPathComponent("\(base) (\(n))" + (ext.isEmpty ? "" : ".\(ext)"))
+                n += 1
+            }
+        }
+        guard fm.createFile(atPath: url.path, contents: nil) else { throw CocoaError(.fileWriteNoPermission) }
+        return (try FileHandle(forWritingTo: url), url)
+    }
 
     private func archivoMensaje(_ m: [String: Any]) {
         let op = m["op"] as? String ?? ""
@@ -287,19 +322,12 @@ extension JuegoViewController {
             if nombre.isEmpty || nombre.hasPrefix(".") {
                 nombre = "AOForever_\(Int(Date().timeIntervalSince1970))"
             }
-            guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-            let dir = docs.appendingPathComponent("AOForever", isDirectory: true)
-            do {
-                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-                let url = dir.appendingPathComponent(nombre)
-                if FileManager.default.fileExists(atPath: url.path) {
-                    try FileManager.default.removeItem(at: url)
-                }
-                guard FileManager.default.createFile(atPath: url.path, contents: nil) else { return }
-                Self.archivoHandle = try FileHandle(forWritingTo: url)
+            for (dir, compartir) in Self.carpetasDeArchivos {
+                guard let (handle, url) = try? Self.crearArchivo(dir, nombre, pisar: compartir) else { continue }
+                Self.archivoHandle = handle
                 Self.archivoURL = url
-            } catch {
-                archivoDescartar()
+                Self.archivoCompartir = compartir
+                break
             }
         case "datos":
             guard let h = Self.archivoHandle,
@@ -315,6 +343,7 @@ extension JuegoViewController {
             h.closeFile()
             Self.archivoHandle = nil
             Self.archivoURL = nil
+            guard Self.archivoCompartir else { return } // Mac: ya esta en Descargas
             let hoja = UIActivityViewController(activityItems: [url], applicationActivities: nil)
             // iPad: la hoja es un popover y exige un ancla; en iPhone se ignora.
             if let pop = hoja.popoverPresentationController {

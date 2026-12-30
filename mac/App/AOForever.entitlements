@@ -14,5 +14,13 @@
 	     del Info.plist; macOS pide el permiso al jugador la primera vez. -->
 	<key>com.apple.security.device.audio-input</key>
 	<true/>
+	<!-- 30-12-2026: capturas (F12), videos (F11, repeticiones) y mapas del editor se guardan en
+	     Descargas/AOForever. Sin esto quedaban en la carpeta escondida de la app. -->
+	<key>com.apple.security.files.downloads.read-write</key>
+	<true/>
+	<!-- 30-12-2026: elegir un archivo (adjuntar una foto en Soporte, abrir un .aofmapa). Sin esto
+	     macOS no deja abrir la ventana de "Elegir archivo" adentro del sandbox. -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
 </dict>
 </plist>

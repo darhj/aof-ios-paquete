@@ -101,9 +101,14 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>El micrófono se usa solo para hablar con tu party dentro del juego.</string>
 
-	<!-- NO lleva NSAppTransportSecurity a proposito: el unico destino de red es
-	     wss://gw.aoforever.cc/ws, con certificado de una CA publica, y ATS lo acepta sin
-	     una sola clave. Agregar NSAllowsArbitraryLoads solo bajaria la seguridad y habria
+	<!-- 30-12-2026: capturas, videos y mapas van a Descargas/AOForever (AOForever.entitlements). Si
+	     macOS pregunta, este es el texto que ve el jugador. -->
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>AOForever guarda ahí tus capturas de pantalla, tus videos y tus mapas.</string>
+
+	<!-- NO lleva NSAppTransportSecurity a proposito: los destinos de red son
+	     wss://gw.aoforever.cc/ws y https://aoforever.cc (los graficos nuevos que el paquete no trae),
+	     con certificado de una CA publica, y ATS los acepta sin una sola clave. Agregar NSAllowsArbitraryLoads solo bajaria la seguridad y habria
 	     que justificarlo en la revision de Apple. -->
 </dict>
 </plist>
